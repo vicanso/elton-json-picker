@@ -1,32 +1,37 @@
 package main
 
 import (
-	"bytes"
+	"github.com/vicanso/elton/v2"
+	"github.com/vicanso/elton/v2/middleware"
 
-	"github.com/vicanso/elton"
-
-	jp "github.com/vicanso/elton-json-picker"
+	jp "github.com/vicanso/elton-json-picker/v2"
 )
 
 func main() {
-
 	e := elton.New()
 
+	// Outer: json picker (rewrites BodyBuffer on the way out)
+	// Inner: responder (Body → BodyBuffer + Content-Type)
 	e.Use(jp.NewDefault("_fields"))
+	e.Use(middleware.NewDefaultResponder())
 
-	// http://127.0.0.1:7001/?_fields=foo,id
-	e.GET("/", func(c *elton.Context) (err error) {
-		c.SetHeader(elton.HeaderContentType, elton.MIMEApplicationJSON)
-		c.BodyBuffer = bytes.NewBufferString(`{
-			"foo": "bar",
-			"id": 1,
-			"price": 1.21
-		}`)
-		return
+	// http://127.0.0.1:3000/?_fields=foo,id
+	// http://127.0.0.1:3000/?_fields=-price
+	// http://127.0.0.1:3000/?_fields=profile.city
+	e.GET("/", func(c *elton.Context) error {
+		c.Body = map[string]any{
+			"foo":   "bar",
+			"id":    1,
+			"price": 1.21,
+			"profile": map[string]any{
+				"city":   "GZ",
+				"secret": "s",
+			},
+		}
+		return nil
 	})
 
-	err := e.ListenAndServe(":3000")
-	if err != nil {
+	if err := e.ListenAndServe(":3000"); err != nil {
 		panic(err)
 	}
 }
